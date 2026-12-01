@@ -209,6 +209,7 @@ final class UpdateCoordinator {
     private func present(_ reminder: UpdateReminder) {
         reminderWindowController.show(
             reminder: reminder,
+            position: configuration.popupPosition,
             updateNow: { [weak self] in
                 self?.openSoftwareUpdate()
             },

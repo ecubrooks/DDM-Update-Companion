@@ -35,6 +35,8 @@
 			<string>A software update is required for your Mac.</string>
 			<key>PopupLeadDays</key>
 			<integer>0</integer>
+			<key>PopupPosition</key>
+			<string>upperRight</string>
 			<key>ReminderIntervalMinutes</key>
 			<integer>60</integer>
 			<key>HideRemindLaterButton</key>

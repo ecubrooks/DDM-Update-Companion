@@ -11,6 +11,22 @@ enum DisplayOnlyScenario: String, CaseIterable, Sendable {
     case custom
 }
 
+enum PopupPosition: String, CaseIterable, Identifiable, Sendable {
+    case upperRight
+    case upperLeft
+    case center
+
+    var id: Self { self }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .upperRight: "Upper Right"
+        case .upperLeft: "Upper Left"
+        case .center: "Center"
+        }
+    }
+}
+
 struct ManagedConfiguration: Equatable, Sendable {
     enum Key {
         static let displayOnlyModeEnabled = "DisplayOnlyModeEnabled"
@@ -33,6 +49,7 @@ struct ManagedConfiguration: Equatable, Sendable {
         static let popupTitle = "PopupTitle"
         static let popupMessage = "PopupMessage"
         static let popupLeadDays = "PopupLeadDays"
+        static let popupPosition = "PopupPosition"
         static let reminderIntervalMinutes = "ReminderIntervalMinutes"
         static let hideRemindLaterButton = "HideRemindLaterButton"
         static let hideRemindLaterButtonDays = "HideRemindLaterButtonDays"
@@ -41,7 +58,7 @@ struct ManagedConfiguration: Equatable, Sendable {
         static let all = [
             displayOnlyModeEnabled, displayOnlyRequiredVersion, displayOnlyScenario, displayOnlyDeadline,
             customLogoPath, supportURL, popupEnabled, popupTitle, popupMessage,
-            popupLeadDays, reminderIntervalMinutes, hideRemindLaterButton,
+            popupLeadDays, popupPosition, reminderIntervalMinutes, hideRemindLaterButton,
             hideRemindLaterButtonDays, hideRemindLaterButtonHours,
             hideIconWhenInactive, hidePreferences, allowQuit,
             statusDotEnabled, statusDotLeadDays, statusDotFlashHours,
@@ -71,6 +88,7 @@ struct ManagedConfiguration: Equatable, Sendable {
     var popupTitle = "macOS Update Required"
     var popupMessage = "A software update is required for your Mac."
     var popupLeadDays = 0
+    var popupPosition = PopupPosition.upperRight
     var reminderIntervalMinutes = 60
     var hideRemindLaterButton = false
     var hideRemindLaterButtonDays = 0
@@ -133,6 +151,8 @@ struct ManagedConfiguration: Equatable, Sendable {
             popupTitle: nonemptyString(defaults.string(forKey: Key.popupTitle)) ?? "macOS Update Required",
             popupMessage: nonemptyString(defaults.string(forKey: Key.popupMessage)) ?? "A software update is required for your Mac.",
             popupLeadDays: boundedInteger(defaults, key: Key.popupLeadDays, fallback: 0, range: 0...365),
+            popupPosition: defaults.string(forKey: Key.popupPosition)
+                .flatMap(PopupPosition.init(rawValue:)) ?? .upperRight,
             reminderIntervalMinutes: boundedInteger(defaults, key: Key.reminderIntervalMinutes, fallback: 60, range: 1...1440),
             hideRemindLaterButton: defaults.bool(forKey: Key.hideRemindLaterButton),
             hideRemindLaterButtonDays: boundedInteger(defaults, key: Key.hideRemindLaterButtonDays, fallback: 0, range: 0...365),

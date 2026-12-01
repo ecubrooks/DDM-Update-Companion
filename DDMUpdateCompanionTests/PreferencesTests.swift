@@ -18,20 +18,33 @@ struct PreferencesTests {
             model.popupMessage = "Please update your Mac."
             model.supportURL = "https://help.example.com"
             model.popupLeadDays = 4
+            model.popupPosition = .upperLeft
             model.reminderIntervalMinutes = 120
             model.hideIconWhenInactive = false
             #expect(model.save())
             let fresh = PreferencesModel(defaults: defaults)
             #expect(fresh.popupTitle == "Organization Update")
             #expect(fresh.popupLeadDays == 4)
+            #expect(fresh.popupPosition == .upperLeft)
             #expect(fresh.reminderIntervalMinutes == 120)
             #expect(!fresh.hideIconWhenInactive)
             let data = try #require(fresh.exportSettings())
             let values = try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
             #expect(values["SupportURL"] as? String == "https://help.example.com")
             #expect(values["PopupLeadDays"] as? Int == 4)
+            #expect(values["PopupPosition"] as? String == "upperLeft")
             #expect(values["DisplayOnlyModeEnabled"] == nil)
             #expect(values["NextReminderDate"] == nil)
+        }
+    }
+
+    @Test func popupPositionDefaultsSafelyForMissingAndInvalidValues() {
+        withDefaults { defaults in
+            #expect(ManagedConfiguration.load(defaults: defaults, arguments: []).popupPosition == .upperRight)
+            defaults.set("lowerRight", forKey: "PopupPosition")
+            #expect(ManagedConfiguration.load(defaults: defaults, arguments: []).popupPosition == .upperRight)
+            defaults.set("center", forKey: "PopupPosition")
+            #expect(ManagedConfiguration.load(defaults: defaults, arguments: []).popupPosition == .center)
         }
     }
 

@@ -82,9 +82,17 @@
             "minimum": 0,
             "maximum": 365
         },
+        "PopupPosition": {
+            "title": "Popup Window Position",
+            "description": "Position reminders on the active display. Missing or invalid values use Upper Right.",
+            "type": "string",
+            "default": "upperRight",
+            "enum": ["upperRight", "upperLeft", "center"],
+            "property_order": 105
+        },
         "ReminderIntervalMinutes": {
-            "title": "Remind Later Interval (Minutes)",
-            "description": "Sets reminder interval in minutes. Used while more than 24 hours remain. At 24 hours the interval becomes 60 minutes; at eight hours it becomes 15 minutes, regardless of this value. Deferrals never cross the next timing boundary or deadline.",
+            "title": "Standard Reminder Interval (Minutes)",
+            "description": "Sets the normal reminder interval in minutes. Reminder frequency increases automatically as the deadline approaches: hourly near the deadline and every 15 minutes when urgent. Deferrals never cross a timing boundary or the deadline.",
             "type": "integer",
             "default": 60,
             "property_order": 110,

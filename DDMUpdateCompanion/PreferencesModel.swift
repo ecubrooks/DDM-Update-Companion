@@ -18,6 +18,7 @@ final class PreferencesModel {
     var popupTitle = ""
     var popupMessage = ""
     var popupLeadDays = 0
+    var popupPosition = PopupPosition.upperRight
     var reminderIntervalMinutes = 60
     var hideRemindLaterButton = false
     var hideRemindLaterButtonDays = 0
@@ -38,6 +39,7 @@ final class PreferencesModel {
     @ObservationIgnored var onRefresh: (() -> Void)?
     @ObservationIgnored var onResetDeferral: (() -> Void)?
     @ObservationIgnored var onOpenLoginSettings: (() -> Void)?
+    @ObservationIgnored var onPreview: ((UpdateReminder) -> Void)?
 
     init(defaults: UserDefaults = .standard, isForced: ((String) -> Bool)? = nil) {
         self.defaults = defaults
@@ -56,6 +58,7 @@ final class PreferencesModel {
         popupTitle = config.popupTitle
         popupMessage = config.popupMessage
         popupLeadDays = config.popupLeadDays
+        popupPosition = config.popupPosition
         reminderIntervalMinutes = config.reminderIntervalMinutes
         hideRemindLaterButton = config.hideRemindLaterButton
         hideRemindLaterButtonDays = config.hideRemindLaterButtonDays
@@ -80,6 +83,7 @@ final class PreferencesModel {
         if isForced(key.popupTitle) || previouslyManaged.contains(key.popupTitle) { popupTitle = config.popupTitle }
         if isForced(key.popupMessage) || previouslyManaged.contains(key.popupMessage) { popupMessage = config.popupMessage }
         if isForced(key.popupLeadDays) || previouslyManaged.contains(key.popupLeadDays) { popupLeadDays = config.popupLeadDays }
+        if isForced(key.popupPosition) || previouslyManaged.contains(key.popupPosition) { popupPosition = config.popupPosition }
         if isForced(key.reminderIntervalMinutes) || previouslyManaged.contains(key.reminderIntervalMinutes) { reminderIntervalMinutes = config.reminderIntervalMinutes }
         if isForced(key.hideRemindLaterButton) || previouslyManaged.contains(key.hideRemindLaterButton) { hideRemindLaterButton = config.hideRemindLaterButton }
         if isForced(key.hideRemindLaterButtonDays) || previouslyManaged.contains(key.hideRemindLaterButtonDays) { hideRemindLaterButtonDays = config.hideRemindLaterButtonDays }
@@ -102,6 +106,7 @@ final class PreferencesModel {
             ManagedConfiguration.Key.popupTitle: popupTitle.trimmingCharacters(in: .whitespacesAndNewlines),
             ManagedConfiguration.Key.popupMessage: popupMessage.trimmingCharacters(in: .whitespacesAndNewlines),
             ManagedConfiguration.Key.popupLeadDays: popupLeadDays,
+            ManagedConfiguration.Key.popupPosition: popupPosition.rawValue,
             ManagedConfiguration.Key.reminderIntervalMinutes: reminderIntervalMinutes,
             ManagedConfiguration.Key.hideRemindLaterButton: hideRemindLaterButton,
             ManagedConfiguration.Key.hideRemindLaterButtonDays: hideRemindLaterButtonDays,

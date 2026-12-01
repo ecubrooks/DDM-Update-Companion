@@ -6,7 +6,7 @@ Use the JSON schema in this directory for a Jamf Application & Custom Settings p
 
 Forced values disable their GUI controls and are never overwritten by Save. Production preferences refresh every 60 seconds; local saves trigger a refresh immediately. Display-Only Mode selection occurs at launch and requires an app restart.
 
-For JSON import, saving the app's copied plist, and MDM upload instructions, follow the [step-by-step configuration guide](../Documentation/wiki/Managed-Configuration.md).
+For JSON import, saving the app's copied plist, and MDM upload instructions, follow the [step-by-step configuration guide](https://github.com/ecubrooks/DDM-Update-Companion/wiki/Managed-Configuration).
 
 ## Production keys
 
@@ -16,6 +16,7 @@ For JSON import, saving the app's copied plist, and MDM upload instructions, fol
 | `PopupTitle` | String | macOS Update Required | Nonempty heading. |
 | `PopupMessage` | String | A software update is required for your Mac. | Plain text; no template variables. |
 | `PopupLeadDays` | Integer | 0 | 0 starts immediately; 1–365 begins that many days before the deadline. |
+| `PopupPosition` | String | upperRight | Reminder-window position: `upperRight`, `upperLeft`, or `center`. The setting also applies to Preview Window. |
 | `ReminderIntervalMinutes` | Integer | 60 | 1–1440 minutes when more than 24 hours remain; 60 minutes within 24 hours and 15 minutes within eight hours. |
 | `HideRemindLaterButton` | Boolean | false | Hide Remind Later at the configured remaining-time threshold. |
 | `HideRemindLaterButtonDays` | Integer | 0 | 0–365 days in the hide threshold. |
@@ -31,9 +32,9 @@ For JSON import, saving the app's copied plist, and MDM upload instructions, fol
 
 Invalid timing values fall back to defaults. Empty title/message values use default copy. Unreadable or oversized images use the Software Update symbol. The GUI validates local input before saving.
 
-**Copy Settings** saves and copies effective production settings as an XML preferences dictionary. It includes effective managed values for the 16 fields exposed in Preferences and omits Display-Only Mode keys and runtime state. It does not export the nine profile-only keys: the four `DisplayOnly…` keys, `HidePreferences`, `AllowQuit`, `StatusDotEnabled`, `StatusDotLeadDays`, and `StatusDotFlashHours`. Add those through the schema or example profile. This is not a complete mobileconfig; use your MDM's preferences payload for the domain above.
+**Copy Settings** saves and copies effective production settings as an XML preferences dictionary. It includes effective managed values for the 17 fields exposed in Preferences and omits Display-Only Mode keys and runtime state. It does not export the nine profile-only keys: the four `DisplayOnly…` keys, `HidePreferences`, `AllowQuit`, `StatusDotEnabled`, `StatusDotLeadDays`, and `StatusDotFlashHours`. Add those through the schema or example profile. This is not a complete mobileconfig; use your MDM's preferences payload for the domain above.
 
-The schema and example mobileconfig contain all 21 production keys and four Display-Only Mode keys. Remove keys you do not intend to enforce: a profile containing defaults still locks those preferences. Replace the example support URL and logo path, or remove them. Generate unique profile and payload UUIDs for your deployment.
+The schema and example mobileconfig contain all 22 production keys and four Display-Only Mode keys. Remove keys you do not intend to enforce: a profile containing defaults still locks those preferences. Replace the example support URL and logo path, or remove them. Generate unique profile and payload UUIDs for your deployment.
 
 ## Display-Only Mode keys
 

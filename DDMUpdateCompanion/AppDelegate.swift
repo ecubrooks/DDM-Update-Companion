@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastLoginAttempt: Bool?
     private var isApplyingLogin = false
     private let reminderWindowController = ReminderWindowController()
+    private let previewWindowController = ReminderWindowController()
     private let updateProvider: any UpdateProviding
     private let configuration: ManagedConfiguration
 
@@ -68,6 +69,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { await self?.updateCoordinator.resetDeferral() }
         }
         preferences.onOpenLoginSettings = { SMAppService.openSystemSettingsLoginItems() }
+        preferences.onPreview = { [weak self] reminder in
+            guard let self else { return }
+            previewWindowController.show(
+                reminder: reminder,
+                position: ManagedConfiguration.load().popupPosition,
+                updateNow: { [weak self] in self?.previewWindowController.dismiss() },
+                dismiss: { [weak self] in self?.previewWindowController.dismiss() }
+            )
+        }
         preferences.onApply = { [weak self] in
             self?.lastLoginAttempt = nil
             Task { await self?.updateCoordinator.refresh() }

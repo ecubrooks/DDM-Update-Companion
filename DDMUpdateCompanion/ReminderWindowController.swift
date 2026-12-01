@@ -5,6 +5,7 @@ import SwiftUI
 final class ReminderWindowController {
     private let screenEdgePadding: CGFloat = 20
     private var panel: ReminderPanel?
+    private var popupPosition = PopupPosition.upperRight
     private var screenChangeObserver: NSObjectProtocol?
 
     var isVisible: Bool {
@@ -31,9 +32,11 @@ final class ReminderWindowController {
 
     func show(
         reminder: UpdateReminder,
+        position: PopupPosition = .upperRight,
         updateNow: @escaping () -> Void,
         dismiss: @escaping () -> Void
     ) {
+        popupPosition = position
         let reminderView = ReminderView(
             reminder: reminder,
             updateNow: updateNow,
@@ -44,7 +47,7 @@ final class ReminderWindowController {
         if let panel {
             panel.contentViewController = hostingController
             resize(panel, for: hostingController)
-            position(panel)
+            positionPanel(panel)
             panel.orderFrontRegardless()
             return
         }
@@ -70,7 +73,7 @@ final class ReminderWindowController {
         resize(panel, for: hostingController)
 
         self.panel = panel
-        position(panel)
+        positionPanel(panel)
         panel.orderFrontRegardless()
     }
 
@@ -92,19 +95,33 @@ final class ReminderWindowController {
             return
         }
 
-        position(panel)
+        positionPanel(panel)
     }
 
-    private func position(_ panel: NSPanel) {
+    private func positionPanel(_ panel: NSPanel) {
         guard let screen = activeScreen() else {
             return
         }
 
         let visibleFrame = screen.visibleFrame
-        let origin = NSPoint(
-            x: visibleFrame.maxX - panel.frame.width - screenEdgePadding,
-            y: visibleFrame.maxY - panel.frame.height - screenEdgePadding
-        )
+        let origin: NSPoint
+        switch popupPosition {
+        case .upperRight:
+            origin = NSPoint(
+                x: visibleFrame.maxX - panel.frame.width - screenEdgePadding,
+                y: visibleFrame.maxY - panel.frame.height - screenEdgePadding
+            )
+        case .upperLeft:
+            origin = NSPoint(
+                x: visibleFrame.minX + screenEdgePadding,
+                y: visibleFrame.maxY - panel.frame.height - screenEdgePadding
+            )
+        case .center:
+            origin = NSPoint(
+                x: visibleFrame.midX - panel.frame.width / 2,
+                y: visibleFrame.midY - panel.frame.height / 2
+            )
+        }
         panel.setFrameOrigin(origin)
     }
 

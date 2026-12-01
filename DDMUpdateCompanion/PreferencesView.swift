@@ -2,7 +2,6 @@ import SwiftUI
 
 struct PreferencesView: View {
     @Bindable var model: PreferencesModel
-    @State private var preview: UpdateReminder? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,8 +22,10 @@ struct PreferencesView: View {
                     Button("Reload") { model.reload(); model.feedback = "Preferences reloaded." }
                     Button("Copy Settings") { model.copySettings() }
                     Spacer()
-                    Button("Save & Preview") {
-                        if model.save() { preview = model.previewReminder() }
+                    Button("Preview Window") {
+                        if model.save(), let reminder = model.previewReminder() {
+                            model.onPreview?(reminder)
+                        }
                     }
                     Button("Save") { model.save() }
                         .keyboardShortcut("s", modifiers: .command)
@@ -35,14 +36,6 @@ struct PreferencesView: View {
             .padding()
         }
         .frame(minWidth: 600, idealWidth: 640, minHeight: 640, idealHeight: 740)
-        .sheet(item: $preview) { reminder in
-            VStack(spacing: 16) {
-                Text("Preview — sample update").font(.headline)
-                ReminderView(reminder: reminder, updateNow: { preview = nil }, dismiss: { preview = nil })
-                Button("Close Preview") { preview = nil }
-            }
-            .padding(24)
-        }
     }
 }
 
@@ -69,11 +62,18 @@ private struct PopupPreferences: View {
             ManagedField(model: model, key: ManagedConfiguration.Key.popupLeadDays) {
                 Stepper("Begin reminders: \(model.popupLeadDays) days before deadline", value: $model.popupLeadDays, in: 0...365)
             }
-            Text("Within 24 hours, Remind Later is fixed at one hour; within eight hours, it is fixed at 15 minutes. The interval below applies only earlier.")
+            ManagedField(model: model, key: ManagedConfiguration.Key.popupPosition) {
+                Picker("Window position", selection: $model.popupPosition) {
+                    ForEach(PopupPosition.allCases) { position in
+                        Text(position.title).tag(position)
+                    }
+                }
+            }
+            Text("Reminder frequency increases automatically as the deadline approaches: hourly near the deadline and every 15 minutes when urgent.")
                 .font(.caption).foregroundStyle(.secondary)
             Text("Set 0 to begin as soon as a managed update is detected.").font(.caption).foregroundStyle(.secondary)
             ManagedField(model: model, key: ManagedConfiguration.Key.reminderIntervalMinutes) {
-                Stepper("Remind later (24+ hours remaining): \(model.reminderIntervalMinutes) minutes", value: $model.reminderIntervalMinutes, in: 1...1440)
+                Stepper("Standard reminder interval: \(model.reminderIntervalMinutes) minutes", value: $model.reminderIntervalMinutes, in: 1...1440)
             }
             ManagedField(model: model, key: ManagedConfiguration.Key.hideRemindLaterButton) {
                 Toggle("Hide the Remind Later button", isOn: $model.hideRemindLaterButton)
