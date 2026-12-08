@@ -1,5 +1,6 @@
 import Foundation
 import CoreFoundation
+import OSLog
 
 enum DisplayOnlyScenario: String, CaseIterable, Sendable {
     case days
@@ -100,6 +101,10 @@ struct ManagedConfiguration: Equatable, Sendable {
         arguments: [String] = ProcessInfo.processInfo.arguments,
         operatingSystemVersion: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion
     ) -> ManagedConfiguration {
+        let managedKeys = Key.all.filter { defaults.objectIsForced(forKey: $0) }.sorted()
+        let managedKeyList = managedKeys.isEmpty ? "none" : managedKeys.joined(separator: ",")
+        AppLog.configuration.debug("Configuration reload; managed keys present: \(managedKeyList, privacy: .public)")
+
         let configuredVersion = defaults.string(forKey: Key.displayOnlyRequiredVersion)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let displayOnlyRequiredVersion: String

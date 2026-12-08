@@ -1,4 +1,5 @@
 import Foundation
+import ServiceManagement
 import Testing
 @testable import DDMUpdateCompanion
 
@@ -303,6 +304,47 @@ struct UpdateReminderTests {
         #expect(presentedReminder.identifier == reminder.identifier)
         #expect(presentedReminder.customLogoData == Data([0x01, 0x02]))
         #expect(presentedReminder.supportURL == supportURL)
+    }
+
+    @Test
+    func ddmDiagnosticDescriptionsDistinguishNormalAndFailureStates() {
+        #expect(DDMReadDescription.missingStateFile.description.contains("normal"))
+        #expect(!DDMReadDescription.missingStateFile.isFailure)
+        #expect(!DDMReadDescription.noApplicableDeclaration.isFailure)
+        #expect(DDMReadDescription.failure(domain: "TestDomain", code: 42).isFailure)
+        #expect(DDMReadDescription.failure(domain: "TestDomain", code: 42).description == "state file read failed (domain: TestDomain, code: 42)")
+    }
+
+    @Test
+    @MainActor
+    func diagnosticStateStoresOnlySupportSafeFields() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let fileURL = directory.appendingPathComponent("diagnostics.plist")
+        let store = DiagnosticStateStore(fileURL: fileURL)
+        let reminder = makeReminder(secondsRemaining: 3_600)
+
+        store.recordActiveUpdate(reminder, observedAt: referenceDate)
+        store.recordReminderPresented(at: referenceDate.addingTimeInterval(10))
+        store.recordReminderStatus("Reminder deferred.")
+        store.recordUserAction("Remind Later selected", at: referenceDate.addingTimeInterval(20))
+
+        let values = try #require(NSDictionary(contentsOf: fileURL) as? [String: Any])
+        #expect(values[DiagnosticStateStore.Key.updateObserved] as? Bool == true)
+        #expect(values[DiagnosticStateStore.Key.requiredVersion] as? String == reminder.requiredVersion)
+        #expect(values[DiagnosticStateStore.Key.reminderStatus] as? String == "Reminder deferred.")
+        #expect(values[DiagnosticStateStore.Key.lastUserAction] as? String == "Remind Later selected at 2001-01-12T13:47:00Z")
+        #expect(values["PopupMessage"] == nil)
+        #expect(values["SupportURL"] == nil)
+        #expect(values["Username"] == nil)
+    }
+
+    @Test
+    func loginItemStatusDescriptionsAreStableForAnalysis() {
+        #expect(LoginItemStatusDescription.describe(.notRegistered) == "notRegistered")
+        #expect(LoginItemStatusDescription.describe(.enabled) == "enabled")
+        #expect(LoginItemStatusDescription.describe(.requiresApproval) == "requiresApproval")
+        #expect(LoginItemStatusDescription.describe(.notFound) == "notFound")
     }
 
     private func makeReminder(secondsRemaining: TimeInterval) -> UpdateReminder {

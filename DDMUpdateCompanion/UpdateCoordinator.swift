@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import OSLog
 
 @MainActor
 final class UpdateCoordinator {
@@ -17,6 +18,8 @@ final class UpdateCoordinator {
 
     private var activeReminder: UpdateReminder?
     private var consecutiveMissingReads = 0
+    private var lastProviderFailure: String?
+    private var lastSuppressionReason: String?
     private(set) var lastSuccessfulRead: Date?
 
     private var lastReadDescription: String {
@@ -85,10 +88,15 @@ final class UpdateCoordinator {
     func refresh() async {
         guard !isRefreshing else {
             refreshRequested = true
+            AppLog.ddm.debug("Overlapping refresh suppressed and coalesced")
             return
         }
         isRefreshing = true
-        defer { isRefreshing = false }
+        AppLog.ddm.debug("Refresh started")
+        defer {
+            isRefreshing = false
+            AppLog.ddm.debug("Refresh completed")
+        }
         // Coalesce overlapping saves and refresh requests without losing the latest settings.
         repeat {
             refreshRequested = false
@@ -109,6 +117,7 @@ final class UpdateCoordinator {
         let status: String
         switch result {
         case .success(let update):
+            logProviderRecoveryIfNeeded()
             consecutiveMissingReads = 0
             lastSuccessfulRead = .now
             status = "Managed update detected."
@@ -118,8 +127,10 @@ final class UpdateCoordinator {
                 return
             }
             reminder = update
+            DiagnosticStateStore.shared.recordActiveUpdate(update)
         case .failure(let message):
             consecutiveMissingReads = 0
+            logProviderFailureIfNeeded(message)
             status = "Unable to refresh DDM state: " + message + " " + lastReadDescription
             guard let activeReminder else {
                 onStatus?(status, nil)
@@ -127,6 +138,7 @@ final class UpdateCoordinator {
             }
             reminder = activeReminder
         case .missingStateFile:
+            logProviderRecoveryIfNeeded()
             consecutiveMissingReads = min(consecutiveMissingReads + 1, 3)
             guard let activeReminder, consecutiveMissingReads < 3 else {
                 onStatus?("DDM state file is missing; no cached reminder retained. " + lastReadDescription, nil)
@@ -159,6 +171,7 @@ final class UpdateCoordinator {
             clearDismissal()
         }
 
+        logEnforcementTransition(from: activeReminder, to: presentedReminder)
         activeReminder = presentedReminder
         menuBarController.show(
             reminder: presentedReminder,
@@ -172,13 +185,23 @@ final class UpdateCoordinator {
 
         deferralStore.applySchedule(configuration, to: presentedReminder)
         updateReminderStatus(presentedReminder)
-        if !configuration.shouldPresent(presentedReminder)
-            || configuration.isQuietTime(deadline: presentedReminder.deadline)
-            || isDeferred(presentedReminder)
-            || deferralStore.isUpdateActionPaused(presentedReminder) {
+        if !configuration.shouldPresent(presentedReminder) {
+            logSuppressionIfChanged("popup disabled or start date not reached")
+            reminderWindowController.dismiss()
+        } else if configuration.isQuietTime(deadline: presentedReminder.deadline) {
+            logSuppressionIfChanged("quiet hours")
+            reminderWindowController.dismiss()
+        } else if isDeferred(presentedReminder) {
+            logSuppressionIfChanged("active deferral")
+            reminderWindowController.dismiss()
+        } else if deferralStore.isUpdateActionPaused(presentedReminder) {
+            logSuppressionIfChanged("Software Update action pause")
             reminderWindowController.dismiss()
         } else if reminderChanged || !reminderWindowController.isVisible {
+            lastSuppressionReason = nil
             present(presentedReminder)
+        } else {
+            lastSuppressionReason = nil
         }
     }
 
@@ -203,10 +226,13 @@ final class UpdateCoordinator {
         } else {
             status = "Automatic reminder is active."
         }
+        DiagnosticStateStore.shared.recordReminderStatus(status, deferredUntil: deferredUntil)
         onReminderStatus?(status, deferredUntil)
     }
 
     private func present(_ reminder: UpdateReminder) {
+        DiagnosticStateStore.shared.recordReminderPresented()
+        AppLog.reminders.notice("Presenting reminder; required version: \(reminder.requiredVersion, privacy: .public); deadline: \(reminder.deadline, privacy: .public)")
         reminderWindowController.show(
             reminder: reminder,
             position: configuration.popupPosition,
@@ -220,6 +246,8 @@ final class UpdateCoordinator {
     }
 
     private func showReminderIgnoringDeferral() {
+        DiagnosticStateStore.shared.recordUserAction("Show Reminder selected")
+        AppLog.userAction.notice("Show Update Reminder selected")
         guard let activeReminder else {
             return
         }
@@ -235,10 +263,13 @@ final class UpdateCoordinator {
         }
 
         let now = Date.now
+        DiagnosticStateStore.shared.recordUserAction("Remind Later selected", at: now)
         let nextDate = configuration.nextReminderDate(deadline: activeReminder.deadline, after: now)
         deferralStore.deferReminder(activeReminder, now: now, delay: nextDate.timeIntervalSince(now))
+        AppLog.reminders.notice("Reminder deferred until: \(nextDate, privacy: .public)")
         updateReminderStatus(activeReminder)
         reminderWindowController.dismiss()
+        AppLog.reminders.debug("Reminder dismissed after deferral")
     }
 
     private func isDeferred(_ reminder: UpdateReminder) -> Bool {
@@ -246,7 +277,12 @@ final class UpdateCoordinator {
     }
 
     private func clearActiveUpdate() {
+        if let activeReminder {
+            AppLog.ddm.notice("Managed update removed; required version: \(activeReminder.requiredVersion, privacy: .public); deadline: \(activeReminder.deadline, privacy: .public)")
+        }
+        DiagnosticStateStore.shared.recordNoActiveUpdate()
         activeReminder = nil
+        lastSuppressionReason = nil
         onReminderStatus?("No pending DDM update.", nil)
         clearDismissal()
         reminderWindowController.dismiss()
@@ -261,13 +297,51 @@ final class UpdateCoordinator {
         deferralStore.clear()
     }
 
+    private func logEnforcementTransition(from previous: UpdateReminder?, to current: UpdateReminder) {
+        guard previous?.identifier != current.identifier
+            || previous?.requiredVersion != current.requiredVersion
+            || previous?.deadline != current.deadline
+            || previous?.isRequired != current.isRequired else { return }
+
+        if let previous {
+            AppLog.ddm.notice("Managed update changed; previous version: \(previous.requiredVersion, privacy: .public); previous deadline: \(previous.deadline, privacy: .public); required version: \(current.requiredVersion, privacy: .public); deadline: \(current.deadline, privacy: .public)")
+        } else {
+            AppLog.ddm.notice("Managed update detected; required version: \(current.requiredVersion, privacy: .public); deadline: \(current.deadline, privacy: .public)")
+        }
+    }
+
+    private func logProviderFailureIfNeeded(_ message: String) {
+        guard lastProviderFailure != message else {
+            AppLog.ddm.debug("DDM refresh failure continues; provider detail: \(message, privacy: .private)")
+            return
+        }
+
+        lastProviderFailure = message
+        AppLog.ddm.error("DDM refresh failed; provider detail: \(message, privacy: .private)")
+    }
+
+    private func logProviderRecoveryIfNeeded() {
+        guard lastProviderFailure != nil else { return }
+        lastProviderFailure = nil
+        AppLog.ddm.notice("DDM refresh recovered after a provider failure")
+    }
+
+    private func logSuppressionIfChanged(_ reason: String) {
+        guard lastSuppressionReason != reason else { return }
+        lastSuppressionReason = reason
+        AppLog.reminders.debug("Reminder suppressed; reason: \(reason, privacy: .public)")
+    }
+
     private func openSoftwareUpdate() {
+        DiagnosticStateStore.shared.recordUserAction("Update Now selected")
+        AppLog.userAction.notice("Update Now selected")
         let workspace = NSWorkspace.shared
         let softwareUpdateURL = URL(
             string: "x-apple.systempreferences:com.apple.Software-Update-Settings.extension"
         )
 
         if let softwareUpdateURL, workspace.open(softwareUpdateURL) {
+            AppLog.userAction.notice("Software Update settings opened using deep link")
             if let activeReminder { deferralStore.pauseAfterOpeningUpdate(activeReminder) }
             reminderWindowController.dismiss()
             return
@@ -277,9 +351,11 @@ final class UpdateCoordinator {
             URL(fileURLWithPath: "/System/Applications/System Settings.app")
         )
         if opened {
+            AppLog.userAction.notice("System Settings opened using fallback application URL")
             if let activeReminder { deferralStore.pauseAfterOpeningUpdate(activeReminder) }
             reminderWindowController.dismiss()
         } else {
+            AppLog.userAction.error("Unable to open Software Update or System Settings")
             onStatus?("Unable to open System Settings. Open Software Update manually.", activeReminder)
         }
     }

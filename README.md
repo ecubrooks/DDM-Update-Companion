@@ -50,6 +50,7 @@ Documentation is available in the [GitHub Wiki](https://github.com/ecubrooks/DDM
 - [Wiki home](https://github.com/ecubrooks/DDM-Update-Companion/wiki)
 - [Setup and deployment](https://github.com/ecubrooks/DDM-Update-Companion/wiki/Setup)
 - [Preferences/Settings](https://github.com/ecubrooks/DDM-Update-Companion/wiki/Preferences)
+- [Logging and Diagnostics](https://github.com/ecubrooks/DDM-Update-Companion/wiki/Logging-and-Diagnostics) | Unified Logging, Jamf EAs, Blueprints, and scheduled collection guide
 - [Managed configuration](https://github.com/ecubrooks/DDM-Update-Companion/wiki/Managed-Configuration)
 - [DDM behavior](https://github.com/ecubrooks/DDM-Update-Companion/wiki/DDM-Integration)
 - [Testing deployment checklist](https://github.com/ecubrooks/DDM-Update-Companion/wiki/Testing)
@@ -61,6 +62,7 @@ Documentation is available in the [GitHub Wiki](https://github.com/ecubrooks/DDM
 | `Configuration/com.ecubrooks.DDMUpdateCompanion.json` | Jamf custom settings schema |
 | `Configuration/DDMUpdateCompanion.example.mobileconfig` | Example managed app preferences |
 | `Configuration/com.ecubrooks.DDMUpdateCompanion.agent.plist` | Optional example login LaunchAgent |
+| [`Configuration/EA Collection`](Configuration/EA%20Collection/README.md) | Seven plain-language Jamf Extension Attribute scripts and setup notes |
 
 Preference domain: `com.ecubrooks.DDMUpdateCompanion`. Runtime deferrals are kept separately in `com.ecubrooks.DDMUpdateCompanion.state`.
 ## How detection works
@@ -81,14 +83,16 @@ See Apple's [software update enforcement documentation](https://developer.apple.
 - Thanks to the [SUMB project's wiki](https://github.com/jeremy4971/sumb_public/wiki) for helpful guidance on configuring software update enforcement profiles.
 ## Privacy and local data
 
-The current app reads local DDM state and the installed macOS version/build. It stores preferences and reminder deferrals locally and writes DDM read failures to macOS unified logging. It contains no analytics uploader or direct MDM-server client. Opening the configured support link uses the default browser; that website has its own privacy practices. Software Update and MDM network activity are handled by macOS and your management tools.
+The current app reads local DDM state and the installed macOS version/build. It stores preferences and reminder deferrals locally and writes lifecycle, configuration, DDM, reminder, login-item, and user-action events to macOS Unified Logging. Public log fields can include the required update version, deadline, reminder state, and interaction timestamps; they do not include raw declarations or raw managed preference values. The app contains no analytics uploader or direct MDM-server client. Opening the configured support link uses the default browser; that website has its own privacy practices. Software Update and MDM network activity are handled by macOS and your management tools.
 ## Limitations and compatibility
 - The internal DDM persistence file may change between macOS releases. A configured minimum of macOS 15 is not a claim of fleet validation on every later OS.
+- **Resolved in 1.4:** The app now uses a per-user process lock so a second launch exits before creating another menu bar countdown. Earlier builds can run twice when the packaged LaunchAgent and a Launch Services login item both start the app.
+- Keep `LaunchAtLogin` disabled when using the packaged LaunchAgent. Enable it only when deploying the app-managed login-item mode.
 - The app does not install macOS updates, postpone the MDM deadline, or prove installation/compliance. Removing a declaration also clears its reminder.
 - No Notification Center notifications, meeting/Focus detection, or weekly scheduling.
 - Profiles must use this app's domain and case-sensitive keys; similar settings in other reminder tools are not interchangeable.
 - During DDM read failures, the countdown and reminder rules continue using the last known deadline and current profile settings. Preferences reports the error and last successful read time. This cache lasts only for the running app session.
-- Copy Settings exports the 16 GUI fields. Nine additional profile-only settings are configured through profiles or local defaults; see the configuration reference.
+- Copy Settings exports the 17 GUI fields. Nine additional settings—five production and four Display-Only Mode keys—are configured through profiles or local defaults; see the [configuration reference](Configuration/README.md).
 ## License and redistribution
 
 Released under the [MIT License](LICENSE). Copyright (c) 2026 Brooks Person. Anyone may use, modify, and redistribute the software, including commercially, provided the copyright and license notice are retained. The software is provided without warranty.

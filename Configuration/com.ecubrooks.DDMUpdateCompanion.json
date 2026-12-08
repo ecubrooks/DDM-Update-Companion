@@ -172,7 +172,7 @@
         },
         "LaunchAtLogin": {
             "title": "Launch at Login",
-            "description": "Register this app as a macOS login item. May require approval in System Settings. Use either this or the deployed LaunchAgent, not both.",
+            "description": "Register the main app as a login item. Keep disabled when using the packaged LaunchAgent. Enable only for the app-managed login-item deployment mode.",
             "type": "boolean",
             "default": false,
             "property_order": 180

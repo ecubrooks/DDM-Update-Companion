@@ -24,7 +24,6 @@ struct DDMUpdateProvider: UpdateProviding {
         let version = ProcessInfo.processInfo.operatingSystemVersion
         let currentVersion = "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
         let result: Result<DDMUpdateParser.Target?, Error> = await Task.detached(priority: .utility) {
-            let logger = Logger(subsystem: "com.ecubrooks.DDMUpdateCompanion", category: "DDM")
             do {
                 let data = try Data(contentsOf: fileURL)
                 let systemURL = URL(fileURLWithPath: "/System/Library/CoreServices/SystemVersion.plist")
@@ -38,12 +37,6 @@ struct DDMUpdateProvider: UpdateProviding {
                     currentBuild: system?["ProductBuildVersion"] as? String
                 ))
             } catch {
-                // No file is normal before the first managed update arrives.
-                let cocoaError = error as NSError
-                if cocoaError.domain != NSCocoaErrorDomain
-                    || cocoaError.code != NSFileReadNoSuchFileError {
-                    logger.error("Unable to read DDM state: \(error.localizedDescription, privacy: .public)")
-                }
                 return .failure(error)
             }
         }.value
@@ -51,13 +44,20 @@ struct DDMUpdateProvider: UpdateProviding {
         let target: DDMUpdateParser.Target
         switch result {
         case .success(let candidate):
-            guard let candidate else { return .success(nil) }
+            guard let candidate else {
+                AppLog.ddm.debug("DDM read result: \(DDMReadDescription.noApplicableDeclaration.description, privacy: .public)")
+                return .success(nil)
+            }
             target = candidate
+            AppLog.ddm.debug("DDM read result: \(DDMReadDescription.selectedDeclaration.description, privacy: .public); target version: \(target.version, privacy: .public); deadline: \(target.deadline, privacy: .public)")
         case .failure(let error):
             let cocoaError = error as NSError
             if cocoaError.domain == NSCocoaErrorDomain && cocoaError.code == NSFileReadNoSuchFileError {
+                AppLog.ddm.debug("DDM read result: \(DDMReadDescription.missingStateFile.description, privacy: .public)")
                 return .missingStateFile
             }
+            let description = DDMReadDescription.failure(domain: cocoaError.domain, code: cocoaError.code)
+            AppLog.ddm.debug("DDM read result: \(description.description, privacy: .public); detail: \(error.localizedDescription, privacy: .private)")
             return .failure(error.localizedDescription)
         }
         return .success(UpdateReminder(

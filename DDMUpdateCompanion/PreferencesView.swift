@@ -78,20 +78,62 @@ private struct PopupPreferences: View {
             ManagedField(model: model, key: ManagedConfiguration.Key.hideRemindLaterButton) {
                 Toggle("Hide the Remind Later button", isOn: $model.hideRemindLaterButton)
             }
-            ManagedField(model: model, key: ManagedConfiguration.Key.hideRemindLaterButtonDays) {
-                Stepper("Hide with \(model.hideRemindLaterButtonDays) days remaining", value: $model.hideRemindLaterButtonDays, in: 0...365)
-            }
-            ManagedField(model: model, key: ManagedConfiguration.Key.hideRemindLaterButtonHours) {
-                Stepper("Plus \(model.hideRemindLaterButtonHours) hours", value: $model.hideRemindLaterButtonHours, in: 0...23)
-            }
-            Text("When hiding is enabled, days and hours are combined. Set both to 0 to hide the button for the entire reminder.")
-                .font(.caption).foregroundStyle(.secondary)
+            RemindLaterThresholdPreferences(model: model)
             ManagedField(model: model, key: ManagedConfiguration.Key.hideIconWhenInactive) {
                 Toggle("Hide menu bar icon when no update is pending", isOn: $model.hideIconWhenInactive)
             }
             Text("If the icon is hidden, open the app again to access Preferences. Remind Later never changes the enforced update deadline.")
                 .font(.caption).foregroundStyle(.secondary)
         }
+    }
+}
+
+private struct RemindLaterThresholdPreferences: View {
+    @Bindable var model: PreferencesModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Hide when deadline is within:")
+
+            HStack(alignment: .top, spacing: 24) {
+                ManagedField(model: model, key: ManagedConfiguration.Key.hideRemindLaterButtonDays) {
+                    Stepper(
+                        "Days: \(model.hideRemindLaterButtonDays)",
+                        value: $model.hideRemindLaterButtonDays,
+                        in: 0...365
+                    )
+                    .disabled(!model.hideRemindLaterButton)
+                }
+
+                ManagedField(model: model, key: ManagedConfiguration.Key.hideRemindLaterButtonHours) {
+                    Stepper(
+                        "Hours: \(model.hideRemindLaterButtonHours)",
+                        value: $model.hideRemindLaterButtonHours,
+                        in: 0...23
+                    )
+                    .disabled(!model.hideRemindLaterButton)
+                }
+            }
+
+            if model.hideRemindLaterButton {
+                if model.hideRemindLaterButtonDays == 0 && model.hideRemindLaterButtonHours == 0 {
+                    Text("The button is always hidden while a reminder is active.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text(
+                        "The button is hidden during the final \(model.hideRemindLaterButtonDays) days and \(model.hideRemindLaterButtonHours) hours."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+            } else {
+                Text("Turn on the setting above to configure timing when the button is hidden before the deadline.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.leading, 20)
     }
 }
 
