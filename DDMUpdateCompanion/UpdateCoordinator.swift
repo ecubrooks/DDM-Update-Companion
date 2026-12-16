@@ -28,6 +28,8 @@ final class UpdateCoordinator {
     }
     private var customLogoData: Data?
     private var refreshTask: Task<Void, Never>?
+    private var reminderWakeTask: Task<Void, Never>?
+    private var reminderWakeDate: Date?
 
     init(
         provider: any UpdateProviding,
@@ -81,6 +83,7 @@ final class UpdateCoordinator {
     func stop() {
         refreshTask?.cancel()
         refreshTask = nil
+        cancelReminderWake()
         reminderWindowController.dismiss()
         menuBarController.hide()
     }
@@ -212,6 +215,7 @@ final class UpdateCoordinator {
 
     private func updateReminderStatus(_ reminder: UpdateReminder) {
         let deferredUntil = deferralStore.deferredUntil(reminder)
+        scheduleReminderWake(at: deferredUntil)
         let status: String
         if !configuration.popupEnabled {
             status = "Automatic popups are disabled."
@@ -282,6 +286,7 @@ final class UpdateCoordinator {
         }
         DiagnosticStateStore.shared.recordNoActiveUpdate()
         activeReminder = nil
+        cancelReminderWake()
         lastSuppressionReason = nil
         onReminderStatus?("No pending DDM update.", nil)
         clearDismissal()
@@ -295,6 +300,38 @@ final class UpdateCoordinator {
 
     private func clearDismissal() {
         deferralStore.clear()
+        cancelReminderWake()
+    }
+
+    private func scheduleReminderWake(at date: Date?) {
+        guard let date else {
+            cancelReminderWake()
+            return
+        }
+
+        guard reminderWakeDate != date else { return }
+        reminderWakeTask?.cancel()
+        reminderWakeDate = date
+        let delay = max(0, date.timeIntervalSinceNow)
+        reminderWakeTask = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .seconds(delay))
+            } catch {
+                return
+            }
+
+            guard let self, !Task.isCancelled else { return }
+            reminderWakeTask = nil
+            reminderWakeDate = nil
+            AppLog.reminders.debug("Reminder deferral wake reached; refreshing presentation state")
+            await refresh()
+        }
+    }
+
+    private func cancelReminderWake() {
+        reminderWakeTask?.cancel()
+        reminderWakeTask = nil
+        reminderWakeDate = nil
     }
 
     private func logEnforcementTransition(from previous: UpdateReminder?, to current: UpdateReminder) {
