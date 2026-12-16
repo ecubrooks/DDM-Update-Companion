@@ -52,7 +52,9 @@
 			<key>StatusDotFlashHours</key>
 			<integer>24</integer>
 			<key>LaunchAtLogin</key>
-			<false/>
+			<true/>
+			<key>LaunchAtLoginMode</key>
+			<string>serviceManagement</string>
 			<key>QuietHoursEnabled</key>
 			<false/>
 			<key>QuietHoursStartHour</key>

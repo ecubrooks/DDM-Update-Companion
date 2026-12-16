@@ -3,6 +3,7 @@ import ServiceManagement
 import Testing
 @testable import DDMUpdateCompanion
 
+@MainActor
 struct UpdateReminderTests {
     private let referenceDate = Date(timeIntervalSinceReferenceDate: 1_000_000)
 

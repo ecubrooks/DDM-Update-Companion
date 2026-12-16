@@ -2,13 +2,15 @@
 
 Preference domain: `com.ecubrooks.DDMUpdateCompanion`.
 
-Use the JSON schema in this directory for a Jamf Application & Custom Settings profile, or customize the example mobileconfig. Deploy the app and logo separately. The settings profile does not create a DDM software update enforcement declaration.
+Customize the example mobileconfig or deploy the same keys with your MDM's custom-preferences feature. The JSON schema is available for products that support schema-driven settings, including Jamf Pro Application & Custom Settings. Deploy the app and logo separately. The settings profile does not create a DDM software update enforcement declaration.
 
 Forced values disable their GUI controls and are never overwritten by Save. Production preferences refresh every 60 seconds; local saves trigger a refresh immediately. Display-Only Mode selection occurs at launch and requires an app restart.
 
 For JSON import, saving the app's copied plist, and MDM upload instructions, follow the [step-by-step configuration guide](https://github.com/ecubrooks/DDM-Update-Companion/wiki/Managed-Configuration).
 
 For Unified Logging, simple Jamf Extension Attributes, analytics or SIEM collection, and a Service Background Tasks Blueprint example, see [Logging and Diagnostics](https://github.com/ecubrooks/DDM-Update-Companion/wiki/Logging-and-Diagnostics). For the purpose and setup of each Extension Attribute, see the [EA Collection guide](EA%20Collection/README.md).
+
+For startup choices, the managed login-item approval profile, first-user launch, Jamf Pro Service Background, and LaunchAgent fallback, see the [startup deployment guide](startup/README.md).
 
 ## Production keys
 
@@ -34,9 +36,9 @@ For Unified Logging, simple Jamf Extension Attributes, analytics or SIEM collect
 
 Invalid timing values fall back to defaults. Empty title/message values use default copy. Unreadable or oversized images use the Software Update symbol. The GUI validates local input before saving.
 
-**Copy Settings** saves and copies effective production settings as an XML preferences dictionary. It includes effective managed values for the 17 fields exposed in Preferences and omits Display-Only Mode keys and runtime state. It does not export the nine profile-only keys: the four `DisplayOnly…` keys, `HidePreferences`, `AllowQuit`, `StatusDotEnabled`, `StatusDotLeadDays`, and `StatusDotFlashHours`. Add those through the schema or example profile. This is not a complete mobileconfig; use your MDM's preferences payload for the domain above.
+**Copy Settings** saves and copies effective production settings as an XML preferences dictionary. It includes effective managed values for the 17 fields exposed in Preferences and omits Display-Only Mode keys and runtime state. It does not export the ten profile-only keys: the four `DisplayOnly…` keys, `HidePreferences`, `AllowQuit`, `StatusDotEnabled`, `StatusDotLeadDays`, `StatusDotFlashHours`, and `LaunchAtLoginMode`. Add those through the schema or example profile. This is not a complete mobileconfig; use your MDM's preferences payload for the domain above.
 
-The schema and example mobileconfig contain all 22 production keys across the two production tables on this page, plus four Display-Only Mode keys. Copy Settings exports the 17 Preferences fields; the five profile-only production keys are `HidePreferences`, `AllowQuit`, `StatusDotEnabled`, `StatusDotLeadDays`, and `StatusDotFlashHours`. Remove keys you do not intend to enforce: a profile containing defaults still locks those preferences. Replace the example support URL and logo path, or remove them. Generate unique profile and payload UUIDs for your deployment.
+The schema and example mobileconfig contain all 23 production keys across the two production tables on this page, plus four Display-Only Mode keys. Copy Settings exports the 17 Preferences fields; the six profile-only production keys are `HidePreferences`, `AllowQuit`, `StatusDotEnabled`, `StatusDotLeadDays`, `StatusDotFlashHours`, and `LaunchAtLoginMode`. Remove keys you do not intend to enforce: a profile containing defaults still locks those preferences. Replace the example support URL and logo path, or remove them. Generate unique profile and payload UUIDs for your deployment.
 
 ## Display-Only Mode keys
 
@@ -51,12 +53,15 @@ Display-Only Mode does not read, create, or enforce a DDM declaration. Its remin
 
 ## Deployment
 
-See [Jamf's Application & Custom Settings documentation](https://developer.jamf.com/jamf-pro/docs/application-custom-settings). Avoid overlapping profiles for the same keys.
+Use your MDM's custom-preferences or custom-profile workflow. Jamf administrators can use Application & Custom Settings; other MDM products can deliver the included mobile config or equivalent Apple payloads. Avoid overlapping profiles for the same keys.
 
 Runtime state is separate: `com.ecubrooks.DDMUpdateCompanion.state`. Do not manage that domain. It stores deferrals and the ten-minute Update Now pause.
 
-The optional LaunchAgent example assumes `/Applications/DDM Update Companion.app`. Deploy it to `/Library/LaunchAgents` with root ownership and mode 0644 through your management tooling. It launches in an Aqua session at login; the app does not install the agent itself.
+The default installer uses the built-in macOS login item and does not install a LaunchAgent. It opens the app once for the active console user so launch at login can be enabled. When installation occurs without a logged-in user, use the MDM first-user launch described below.
 
+The optional LaunchAgent example assumes `/Applications/DDM Update Companion.app`. Administrators that require the fallback can deploy it to `/Library/LaunchAgents` with root ownership and mode 0644. It does not install the app or managed preferences. Its label must remain `com.ecubrooks.DDMUpdateCompanion.launcher` for automatic detection.
+
+During an upgrade, the default installer unloads and removes both `com.ecubrooks.DDMUpdateCompanion.launcher` and the legacy `com.ecubrooks.DDMUpdateCompanion.agent` job before starting the installed app. This migrates existing package installations to Service Management and prevents either agent from loading again at a later login.
 
 ## Reminder scheduling and startup
 
@@ -70,18 +75,42 @@ PopupEnabled and PopupLeadDays still govern automatic presentation. Quiet hours 
 
 ### Startup and quiet-hours keys
 
-These five production keys are available in Preferences and are included in Copy Settings.
+Five startup and quiet-hours keys are available in Preferences and are included in Copy Settings. `LaunchAtLoginMode` is profile-only.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| LaunchAtLogin | Boolean | false | Register the main app as a login item. Keep disabled when using the packaged LaunchAgent. |
+| LaunchAtLogin | Boolean | false | Register the main app through Service Management when `LaunchAtLoginMode` is `serviceManagement`. Set true for the preferred managed deployment. |
+| LaunchAtLoginMode | String | serviceManagement | Startup mechanism: `serviceManagement` or `externalLaunchAgent`. Use the latter only with the separately deployed fallback agent. |
 | QuietHoursEnabled | Boolean | false | Pause automatic popups during quiet hours. |
 | QuietHoursStartHour | Integer | 22 | Local start hour, 0–23 inclusive. |
 | QuietHoursEndHour | Integer | 8 | Local end hour, 0–23 exclusive; may cross midnight. Equal hours disable quiet hours. |
 | QuietHoursUrgentOverride | Boolean | true | Ignore quiet hours in the final eight hours and while overdue. |
 
-Keep `LaunchAtLogin` disabled when using the packaged LaunchAgent. Enable it only when deploying the app-managed login-item mode. Enabling both mechanisms caused earlier builds to create two processes and two menu bar countdowns. Current build should prevent the duplicate UI with a per-user process lock, but admins should still configure only one startup mechanism.
+#### Valid launch-at-login combinations
 
-For managed deployments, use a device-channel Service Management payload with payload type `com.apple.servicemanagement` to auto-enable and auto-allow the packaged LaunchAgent. Its `Rules` array should contain a `Label` rule for `com.ecubrooks.DDMUpdateCompanion.agent`; a `TeamIdentifier` rule for `9W9ZZE92D9` may also be used when the intent is to approve all startup items. Apple requires User Approved MDM for this payload on macOS. Validate the rule and login behavior on a pilot macOS 27 device before fleet deployment.
+| `LaunchAtLogin` | `LaunchAtLoginMode` | Result |
+| --- | --- | --- |
+| `true` | `serviceManagement` | The app registers and launches at login through macOS Service Management. Deploy the matching managed login-item approval payload. |
+| `false` | `serviceManagement` | Launch at login is disabled; Service Management remains the selected mechanism if it is enabled later. |
+| `false` | `externalLaunchAgent` | The separately deployed LaunchAgent owns startup; the app does not register its Service Management login item. |
 
-Completion remains based on the DDM target: the app rereads local DDM persistence every 60 seconds and compares the target version/build with the installed system. When no pending target remains, it clears the popup, dot, countdown, and saved deferral (or shows the inactive icon when configured). Removing a declaration also clears it and is not reported as proof of installation. Read errors preserve the last known pending update. This relies on softwareupdated's local persistence format, not a public DDM completion API.
+Do not use `LaunchAtLogin = true` with `LaunchAtLoginMode = externalLaunchAgent`; that combination conflicts with the external LaunchAgent deployment model.
+
+### Default managed startup
+
+1. Install the signed app at `/Applications/DDM Update Companion.app`.
+2. Manage `LaunchAtLogin = true` and `LaunchAtLoginMode = serviceManagement`.
+3. Start the app once in the logged-in user's session so it can enable its macOS login item.
+4. Deploy Apple's `com.apple.servicemanagement` payload through your MDM with a rule matching bundle identifier `com.ecubrooks.DDMUpdateCompanion` and the exact signing Team ID.
+
+Preferences reports **Enabled via Service Management** when registration is enabled. If macOS reports that approval is still required, Preferences shows **Waiting for user approval**. Validate initial registration after a fresh installation before any user login, as Service Management registration is per-user and occurs after the app first runs.
+
+### LaunchAgent fallback
+
+Use the LaunchAgent only where the managed login-item payload is unavailable or where the MDM must own startup directly. Manage `LaunchAtLogin = false` and `LaunchAtLoginMode = externalLaunchAgent`; the required job label is `com.ecubrooks.DDMUpdateCompanion.launcher`.
+
+When external mode is selected, the app unregisters its own Service Management item. When the known LaunchAgent is loaded, the app suppresses new Service Management registration and reports **Managed by the organization**. If both mechanisms remain active, Preferences reports **Configuration conflict — both Service Management and LaunchAgent are enabled**. The administrator with MDM system is responsible for installing, unloading, and removing the external LaunchAgent.
+
+Do not deploy both mechanisms intentionally. When migrating from the fallback to Service Management, unload and remove the LaunchAgent before changing `LaunchAtLoginMode` to `serviceManagement`.
+
+Completion remains based on the DDM target: the app rereads local DDM persistence every 60 seconds and compares the target version/build with the installed system. When no pending target remains, it clears the popup, dot, countdown, and saved deferral (or shows the inactive icon when configured). Removing a declaration also clears it and is not reported as proof of installation. Read errors preserve the last known pending update. This relies on softwareupdated's local persistence format.

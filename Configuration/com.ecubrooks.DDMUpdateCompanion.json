@@ -172,10 +172,18 @@
         },
         "LaunchAtLogin": {
             "title": "Launch at Login",
-            "description": "Register the main app as a login item. Keep disabled when using the packaged LaunchAgent. Enable only for the app-managed login-item deployment mode.",
+            "description": "Register the main app through Service Management. For the preferred managed deployment, enable this and deploy a Service Management: Managed Login Items payload matching the app bundle identifier or signing Team ID.",
             "type": "boolean",
             "default": false,
             "property_order": 180
+        },
+        "LaunchAtLoginMode": {
+            "title": "Launch at Login Mode",
+            "description": "Choose serviceManagement for the built-in macOS Service Management login item, or externalLaunchAgent for a separately deployed fallback agent. Set LaunchAtLogin to false with externalLaunchAgent. Never deploy both mechanisms to the same Mac.",
+            "type": "string",
+            "default": "serviceManagement",
+            "enum": ["serviceManagement", "externalLaunchAgent"],
+            "property_order": 185
         },
         "QuietHoursEnabled": {
             "title": "Enable Quiet Hours",

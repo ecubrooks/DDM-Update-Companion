@@ -1,4 +1,4 @@
-import AppKit
+@preconcurrency import AppKit
 import SwiftUI
 
 @MainActor
@@ -6,14 +6,14 @@ final class ReminderWindowController {
     private let screenEdgePadding: CGFloat = 20
     private var panel: ReminderPanel?
     private var popupPosition = PopupPosition.upperRight
-    private var screenChangeObserver: NSObjectProtocol?
+    private var screenChangeObserver: NotificationObserverToken?
 
     var isVisible: Bool {
         panel?.isVisible == true
     }
 
     init() {
-        screenChangeObserver = NotificationCenter.default.addObserver(
+        let observer = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil,
             queue: .main
@@ -22,12 +22,7 @@ final class ReminderWindowController {
                 self?.repositionIfVisible()
             }
         }
-    }
-
-    deinit {
-        if let screenChangeObserver {
-            NotificationCenter.default.removeObserver(screenChangeObserver)
-        }
+        screenChangeObserver = NotificationObserverToken(observer)
     }
 
     func show(
@@ -132,6 +127,19 @@ final class ReminderWindowController {
         )
             ?? NSScreen.main
             ?? NSScreen.screens.first
+    }
+}
+
+/// NotificationCenter's opaque token is safe to remove from any thread during teardown.
+private final class NotificationObserverToken: @unchecked Sendable {
+    private let observer: NSObjectProtocol
+
+    init(_ observer: NSObjectProtocol) {
+        self.observer = observer
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(observer)
     }
 }
 

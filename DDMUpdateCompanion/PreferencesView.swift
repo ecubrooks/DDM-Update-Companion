@@ -168,12 +168,19 @@ private struct LoginPreferences: View {
             ManagedField(model: model, key: ManagedConfiguration.Key.launchAtLogin) {
                 Toggle("Launch at login", isOn: $model.launchAtLogin)
             }
-            Text(model.loginStatus).foregroundStyle(.secondary)
-            if model.loginNeedsApproval {
+            LabeledContent("Status") {
+                Text(model.loginItemState.title)
+                    .foregroundStyle(.secondary)
+            }
+            Text(model.loginItemState.detail)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if model.loginItemState.needsSettingsButton {
                 Button("Open Login Items Settings") { model.onOpenLoginSettings?() }
             }
-            Text("Save to apply. macOS may require approval in Login Items. Use either this setting or the deployed LaunchAgent.")
-                .font(.caption).foregroundStyle(.secondary)
+            Text("Save to apply. Use either this setting or an organization-managed login mechanism, not both.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 }

@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>com.ecubrooks.DDMUpdateCompanion.agent</string>
+    <string>com.ecubrooks.DDMUpdateCompanion.launcher</string>
     <key>AssociatedBundleIdentifiers</key>
     <array>
         <string>com.ecubrooks.DDMUpdateCompanion</string>
@@ -11,6 +11,7 @@
     <key>ProgramArguments</key>
     <array>
         <string>/Applications/DDM Update Companion.app/Contents/MacOS/DDMUpdateCompanion</string>
+        <string>--external-launch-agent</string>
     </array>
     <key>LimitLoadToSessionType</key>
     <string>Aqua</string>

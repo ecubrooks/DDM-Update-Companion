@@ -1,11 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 
-label="com.ecubrooks.DDMUpdateCompanion.agent"
+label="com.ecubrooks.DDMUpdateCompanion.launcher"
+legacy_label="com.ecubrooks.DDMUpdateCompanion.agent"
 bundle_id="com.ecubrooks.DDMUpdateCompanion"
 process_name="DDMUpdateCompanion"
 app_path="/Applications/DDM Update Companion.app"
 launch_agent="/Library/LaunchAgents/$label.plist"
+legacy_launch_agent="/Library/LaunchAgents/$legacy_label.plist"
 package_id="com.ecubrooks.DDMUpdateCompanion.pkg"
 
 if [[ "$(/usr/bin/id -u)" -ne 0 ]]; then
@@ -21,6 +23,7 @@ if [[ -n "$console_user" && "$console_user" != "root" && "$console_user" != "log
   if console_uid="$(/usr/bin/id -u "$console_user" 2>/dev/null)"; then
     domain="gui/$console_uid"
     /bin/launchctl bootout "$domain/$label" 2>/dev/null || true
+    /bin/launchctl bootout "$domain/$legacy_label" 2>/dev/null || true
     /bin/launchctl asuser "$console_uid" /usr/bin/osascript \
       -e "tell application id \"$bundle_id\" to quit" 2>/dev/null || true
   fi
@@ -47,6 +50,7 @@ fi
 echo "Removing installed files..."
 /bin/rm -rf -- "$app_path"
 /bin/rm -f -- "$launch_agent"
+/bin/rm -f -- "$legacy_launch_agent"
 
 if /usr/sbin/pkgutil --pkg-info "$package_id" >/dev/null 2>&1; then
   /usr/sbin/pkgutil --forget "$package_id" >/dev/null

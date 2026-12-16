@@ -1,6 +1,7 @@
 import XCTest
 import XCUIAutomation
 
+@MainActor
 final class DDMUpdateCompanionUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false

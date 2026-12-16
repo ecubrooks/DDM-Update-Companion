@@ -12,6 +12,11 @@ enum DisplayOnlyScenario: String, CaseIterable, Sendable {
     case custom
 }
 
+enum LaunchAtLoginMode: String, Sendable {
+    case serviceManagement
+    case externalLaunchAgent
+}
+
 enum PopupPosition: String, CaseIterable, Identifiable, Sendable {
     case upperRight
     case upperLeft
@@ -40,6 +45,7 @@ struct ManagedConfiguration: Equatable, Sendable {
         static let statusDotLeadDays = "StatusDotLeadDays"
         static let statusDotFlashHours = "StatusDotFlashHours"
         static let launchAtLogin = "LaunchAtLogin"
+        static let launchAtLoginMode = "LaunchAtLoginMode"
         static let quietHoursEnabled = "QuietHoursEnabled"
         static let quietHoursStartHour = "QuietHoursStartHour"
         static let quietHoursEndHour = "QuietHoursEndHour"
@@ -63,7 +69,7 @@ struct ManagedConfiguration: Equatable, Sendable {
             hideRemindLaterButtonDays, hideRemindLaterButtonHours,
             hideIconWhenInactive, hidePreferences, allowQuit,
             statusDotEnabled, statusDotLeadDays, statusDotFlashHours,
-            launchAtLogin, quietHoursEnabled, quietHoursStartHour, quietHoursEndHour, quietHoursUrgentOverride
+            launchAtLogin, launchAtLoginMode, quietHoursEnabled, quietHoursStartHour, quietHoursEndHour, quietHoursUrgentOverride
         ]
     }
 
@@ -79,6 +85,7 @@ struct ManagedConfiguration: Equatable, Sendable {
     var statusDotLeadDays = 0
     var statusDotFlashHours = 24
     var launchAtLogin = false
+    var launchAtLoginMode = LaunchAtLoginMode.serviceManagement
     var quietHoursEnabled = false
     var quietHoursStartHour = 22
     var quietHoursEndHour = 8
@@ -146,6 +153,11 @@ struct ManagedConfiguration: Equatable, Sendable {
             statusDotLeadDays: boundedInteger(defaults, key: Key.statusDotLeadDays, fallback: 0, range: 0...365),
             statusDotFlashHours: boundedInteger(defaults, key: Key.statusDotFlashHours, fallback: 24, range: 0...8760),
             launchAtLogin: defaults.object(forKey: Key.launchAtLogin) == nil ? false : defaults.bool(forKey: Key.launchAtLogin),
+            launchAtLoginMode: (!defaults.objectIsForced(forKey: Key.launchAtLoginMode)
+                && arguments.contains("--external-launch-agent"))
+                ? .externalLaunchAgent
+                : defaults.string(forKey: Key.launchAtLoginMode)
+                    .flatMap(LaunchAtLoginMode.init(rawValue:)) ?? .serviceManagement,
             quietHoursEnabled: defaults.object(forKey: Key.quietHoursEnabled) == nil ? false : defaults.bool(forKey: Key.quietHoursEnabled),
             quietHoursStartHour: boundedInteger(defaults, key: Key.quietHoursStartHour, fallback: 22, range: 0...23),
             quietHoursEndHour: boundedInteger(defaults, key: Key.quietHoursEndHour, fallback: 8, range: 0...23),

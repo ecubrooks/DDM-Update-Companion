@@ -11,9 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var iconAppearanceObservation: NSKeyValueObservation?
     private var preferencesMenuItem: NSMenuItem?
     private var preferencesWindow: NSWindow?
-    private var lastLoginAttempt: Bool?
     private var isApplyingLogin = false
-    private var lastObservedLoginStatus: String?
+    private let loginItemController = LoginItemController()
     private let reminderWindowController = ReminderWindowController()
     private let previewWindowController = ReminderWindowController()
     private let updateProvider: any UpdateProviding
@@ -95,16 +94,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
         }
         preferences.onApply = { [weak self] in
-            self?.lastLoginAttempt = nil
             Task { await self?.updateCoordinator.refresh() }
         }
         preferences.onRefresh = { [weak self] in
             Task { await self?.updateCoordinator.refresh() }
         }
         updateCoordinator.start()
+        Task { await applyLoginPreference() }
         if ProcessInfo.processInfo.arguments.contains("--preferences") {
             showPreferences()
         }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        Task { await applyLoginPreference() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -142,44 +145,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !isApplyingLogin else { return }
         isApplyingLogin = true
         defer { isApplyingLogin = false }
-        let service = SMAppService.mainApp
-        recordLoginItemStatus(service.status)
-        let requested = ManagedConfiguration.load().launchAtLogin
-        // An absent preference must not unregister a login item the user added in macOS.
-        if UserDefaults.standard.object(forKey: ManagedConfiguration.Key.launchAtLogin) != nil,
-           lastLoginAttempt != requested {
-            lastLoginAttempt = requested
-            do {
-                if requested && service.status == .notRegistered {
-                    try service.register()
-                } else if !requested && (service.status == .enabled || service.status == .requiresApproval) {
-                    try await service.unregister()
-                }
-            } catch {
-                let nsError = error as NSError
-                AppLog.loginItem.error("Login item registration change failed; requested enabled: \(requested, privacy: .public); domain: \(nsError.domain, privacy: .public); code: \(nsError.code, privacy: .public); description: \(nsError.localizedDescription, privacy: .private); userInfo: \(String(describing: nsError.userInfo), privacy: .private)")
-                recordLoginItemStatus(service.status)
-                preferences.loginStatus = "Unable to change launch at login: " + error.localizedDescription
-                preferences.loginNeedsApproval = service.status == .requiresApproval
-                return
-            }
-        }
-        recordLoginItemStatus(service.status)
-        preferences.loginNeedsApproval = service.status == .requiresApproval
-        switch service.status {
-        case .enabled: preferences.loginStatus = "Launch at login is enabled."
-        case .requiresApproval: preferences.loginStatus = "Allow the app in System Settings > General > Login Items."
-        case .notRegistered: preferences.loginStatus = "Launch at login is off."
-        case .notFound: preferences.loginStatus = "Login item unavailable. Install the signed app in Applications."
-        @unknown default: preferences.loginStatus = "Login item status is unavailable."
-        }
-    }
 
-    private func recordLoginItemStatus(_ status: SMAppService.Status) {
-        let description = LoginItemStatusDescription.describe(status)
-        guard description != lastObservedLoginStatus else { return }
-        AppLog.loginItem.notice("SMAppService status transition: \(self.lastObservedLoginStatus ?? "unobserved", privacy: .public) -> \(description, privacy: .public)")
-        lastObservedLoginStatus = description
+        let defaults = UserDefaults.standard
+        let key = ManagedConfiguration.Key.launchAtLogin
+        let hasPreference = defaults.object(forKey: key) != nil
+        let configuration = ManagedConfiguration.load()
+        let requested = hasPreference ? configuration.launchAtLogin : nil
+        let snapshot = await loginItemController.reconcile(
+            requested: requested,
+            isManaged: defaults.objectIsForced(forKey: key)
+                || defaults.objectIsForced(forKey: ManagedConfiguration.Key.launchAtLoginMode),
+            mode: configuration.launchAtLoginMode
+        )
+        preferences.loginItemState = snapshot.state
+
+        // Reflect an existing user-controlled registration without creating a preference.
+        if !hasPreference {
+            preferences.launchAtLogin = snapshot.serviceStatus == .enabled
+                || snapshot.serviceStatus == .requiresApproval
+        }
     }
 
     private func updateApplicationIcon() {

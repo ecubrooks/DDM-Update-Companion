@@ -9,7 +9,7 @@ build/
 .wiki-publish/
 
 
-# Local signing/release scripts (kept out of Git intentionally).
+# Private maintainer tooling.
 /scripts/
 
 # Local distribution output and Swift build caches.

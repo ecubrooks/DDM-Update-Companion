@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import DDMUpdateCompanion
 
+@MainActor
 struct DDMUpdateProviderTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 

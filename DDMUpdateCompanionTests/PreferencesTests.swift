@@ -38,6 +38,58 @@ struct PreferencesTests {
         }
     }
 
+    @Test func unrelatedSavePreservesMissingLaunchAtLoginPreference() {
+        withDefaults { defaults in
+            let model = PreferencesModel(defaults: defaults)
+            model.popupTitle = "Updated title"
+
+            #expect(model.save())
+            #expect(defaults.object(forKey: ManagedConfiguration.Key.launchAtLogin) == nil)
+
+            model.launchAtLogin = true
+            #expect(model.save())
+            #expect(defaults.bool(forKey: ManagedConfiguration.Key.launchAtLogin))
+        }
+    }
+
+    @Test func managedConfigurationReadsLaunchAtLoginModesSafely() {
+        withDefaults { defaults in
+            #expect(ManagedConfiguration.Key.all.contains(ManagedConfiguration.Key.launchAtLoginMode))
+            #expect(ManagedConfiguration.load(defaults: defaults, arguments: []).launchAtLoginMode == .serviceManagement)
+
+            defaults.set(
+                LaunchAtLoginMode.externalLaunchAgent.rawValue,
+                forKey: ManagedConfiguration.Key.launchAtLoginMode
+            )
+            #expect(ManagedConfiguration.load(defaults: defaults, arguments: []).launchAtLoginMode == .externalLaunchAgent)
+
+            defaults.set("unsupported", forKey: ManagedConfiguration.Key.launchAtLoginMode)
+            #expect(ManagedConfiguration.load(defaults: defaults, arguments: []).launchAtLoginMode == .serviceManagement)
+
+            let model = PreferencesModel(
+                defaults: defaults,
+                isForced: { $0 == ManagedConfiguration.Key.launchAtLoginMode }
+            )
+            #expect(model.isManaged(ManagedConfiguration.Key.launchAtLoginMode))
+        }
+    }
+
+    @Test func launchAgentArgumentOverridesLocalServiceManagementMode() {
+        withDefaults { defaults in
+            defaults.set(
+                LaunchAtLoginMode.serviceManagement.rawValue,
+                forKey: ManagedConfiguration.Key.launchAtLoginMode
+            )
+
+            let configuration = ManagedConfiguration.load(
+                defaults: defaults,
+                arguments: ["--external-launch-agent"]
+            )
+
+            #expect(configuration.launchAtLoginMode == .externalLaunchAgent)
+        }
+    }
+
     @Test func popupPositionDefaultsSafelyForMissingAndInvalidValues() {
         withDefaults { defaults in
             #expect(ManagedConfiguration.load(defaults: defaults, arguments: []).popupPosition == .upperRight)

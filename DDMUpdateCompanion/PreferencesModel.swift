@@ -12,8 +12,7 @@ final class PreferencesModel {
     var quietHoursUrgentOverride = true
     var reminderStatus = ""
     var deferredUntil: Date?
-    var loginStatus = ""
-    var loginNeedsApproval = false
+    var loginItemState = LoginItemState.disabled
     var popupEnabled = true
     var popupTitle = ""
     var popupMessage = ""
@@ -35,6 +34,8 @@ final class PreferencesModel {
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let isForced: (String) -> Bool
+    @ObservationIgnored private var loadedLaunchAtLogin = false
+    @ObservationIgnored private var launchAtLoginPreferenceWasPresent = false
     @ObservationIgnored var onApply: (() -> Void)?
     @ObservationIgnored var onRefresh: (() -> Void)?
     @ObservationIgnored var onResetDeferral: (() -> Void)?
@@ -49,6 +50,8 @@ final class PreferencesModel {
 
     func reload() {
         let config = ManagedConfiguration.load(defaults: defaults, arguments: [])
+        launchAtLoginPreferenceWasPresent = defaults.object(forKey: ManagedConfiguration.Key.launchAtLogin) != nil
+        loadedLaunchAtLogin = config.launchAtLogin
         launchAtLogin = config.launchAtLogin
         quietHoursEnabled = config.quietHoursEnabled
         quietHoursStartHour = config.quietHoursStartHour
@@ -164,6 +167,11 @@ final class PreferencesModel {
         refreshManagedKeys()
         guard validate() else { return false }
         for (key, value) in values where !isForced(key) {
+            if key == ManagedConfiguration.Key.launchAtLogin,
+               !launchAtLoginPreferenceWasPresent,
+               launchAtLogin == loadedLaunchAtLogin {
+                continue
+            }
             defaults.set(value, forKey: key)
         }
         reload()
